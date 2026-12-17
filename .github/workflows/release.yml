@@ -1,0 +1,37 @@
+name: Release Binaries
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: linux-x64
+          - os: macos-latest
+            target: darwin-arm64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.13
+      - name: Compile standalone binary
+        run: |
+          mkdir -p dist
+          bun build --compile src/cli.ts --outfile "dist/feedgate-${{ matrix.target }}"
+          chmod +x "dist/feedgate-${{ matrix.target }}"
+          (cd dist && shasum -a 256 "feedgate-${{ matrix.target }}" > "feedgate-${{ matrix.target }}.sha256.txt")
+      - name: Upload release assets
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/feedgate-${{ matrix.target }}
+            dist/feedgate-${{ matrix.target }}.sha256.txt

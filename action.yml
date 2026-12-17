@@ -1,0 +1,52 @@
+name: FeedGate CSV contract check
+description: Validate a supplier CSV and fail on contract violations or schema drift
+author: Borea
+branding:
+  icon: check-square
+  color: green
+inputs:
+  file:
+    description: Supplier CSV path
+    required: true
+  contract:
+    description: JSON contract path (required unless using workspace)
+  workspace:
+    description: Saved contract name (set FEEDGATE_URL and FEEDGATE_API_KEY to opt into remote validation)
+  baseline:
+    description: Optional previous CSV path
+  references:
+    description: One name=path.csv per line
+  format:
+    description: text, json or sarif
+    default: text
+  output:
+    description: Write the report to this path instead of stdout
+  out-dir:
+    description: Directory for valid.csv and rejected.csv
+runs:
+  using: composite
+  steps:
+    - uses: oven-sh/setup-bun@v2
+      with:
+        bun-version: 1.3.13
+    - shell: bash
+      env:
+        INPUT_FILE: ${{ inputs.file }}
+        CONTRACT: ${{ inputs.contract }}
+        WORKSPACE_NAME: ${{ inputs.workspace }}
+        BASELINE: ${{ inputs.baseline }}
+        REFS: ${{ inputs.references }}
+        FORMAT: ${{ inputs.format }}
+        OUTPUT: ${{ inputs.output }}
+        OUT_DIR: ${{ inputs.out-dir }}
+      run: |
+        args=(check "$INPUT_FILE" --format "$FORMAT")
+        if [[ -n "$CONTRACT" ]]; then args+=(--contract "$CONTRACT"); fi
+        if [[ -n "$WORKSPACE_NAME" ]]; then args+=(--workspace "$WORKSPACE_NAME"); fi
+        if [[ -n "$BASELINE" ]]; then args+=(--baseline "$BASELINE"); fi
+        if [[ -n "$OUTPUT" ]]; then args+=(-o "$OUTPUT"); fi
+        if [[ -n "$OUT_DIR" ]]; then args+=(--out-dir "$OUT_DIR"); fi
+        while IFS= read -r ref; do
+          if [[ -n "$ref" ]]; then args+=(--ref "$ref"); fi
+        done <<< "$REFS"
+        bun "$GITHUB_ACTION_PATH/src/cli.ts" "${args[@]}"
